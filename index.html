@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f6f7fb">
+  <title>DayFlow · 日程管理</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: rgba(255, 255, 255, .86);
+      --surface-solid: #fff;
+      --ink: #18212f;
+      --muted: #758094;
+      --line: #e8ebf1;
+      --brand: #675cf5;
+      --brand-dark: #5147da;
+      --brand-soft: #eeecff;
+      --danger: #e84b62;
+      --shadow: 0 18px 45px rgba(37, 43, 67, .08);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+    html { color-scheme: light; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 0%, rgba(103,92,245,.10), transparent 28rem),
+        radial-gradient(circle at 100% 100%, rgba(60,198,170,.08), transparent 30rem),
+        var(--bg);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    svg { display: block; }
+
+    .app { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar {
+      position: sticky; top: 0; height: 100vh; padding: 34px 22px;
+      border-right: 1px solid rgba(225,228,237,.8); background: rgba(255,255,255,.64);
+      backdrop-filter: blur(18px); z-index: 5;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; padding: 0 10px 32px; }
+    .brand-mark { display:grid; place-items:center; width: 38px; height: 38px; border-radius: 12px; color:#fff; background:linear-gradient(145deg,#7d73ff,#5549e5); box-shadow:0 8px 18px rgba(103,92,245,.28); }
+    .brand-name { font-size: 19px; font-weight: 800; letter-spacing: -.4px; }
+    .brand-name span { color: var(--muted); font-size: 12px; display: block; font-weight: 500; letter-spacing: .8px; margin-top: 1px; }
+    .nav { display: grid; gap: 7px; }
+    .nav-btn { width:100%; display:flex; align-items:center; gap:12px; padding:12px 14px; border:0; border-radius:13px; background:transparent; color:#657084; text-align:left; transition:.18s ease; }
+    .nav-btn:hover { background:#f1f0ff; color:var(--brand-dark); }
+    .nav-btn.active { background:var(--brand-soft); color:var(--brand-dark); font-weight:700; }
+    .nav-btn svg { width:19px; height:19px; }
+    .nav-count { margin-left:auto; min-width:24px; padding:2px 7px; border-radius:20px; background:rgba(103,92,245,.09); color:inherit; font-size:12px; text-align:center; }
+    .sidebar-note { position:absolute; left:22px; right:22px; bottom:24px; padding:15px; border-radius:16px; background:linear-gradient(145deg,#f0efff,#fafaff); color:#7770a6; font-size:12px; line-height:1.6; }
+
+    .main { width:100%; max-width:1220px; margin:0 auto; padding:36px 42px 70px; }
+    .topbar { display:flex; align-items:flex-start; justify-content:space-between; gap:22px; margin-bottom:30px; }
+    .eyebrow { margin:0 0 7px; color:var(--brand); font-size:13px; font-weight:750; letter-spacing:.5px; }
+    h1 { margin:0; font-size:clamp(27px,3vw,38px); line-height:1.18; letter-spacing:-1px; }
+    .subtitle { margin:9px 0 0; color:var(--muted); font-size:14px; }
+    .primary-btn { display:flex; align-items:center; gap:8px; min-height:46px; padding:0 18px; border:0; border-radius:14px; color:#fff; background:linear-gradient(135deg,var(--brand),#756bf8); font-weight:700; box-shadow:0 10px 22px rgba(103,92,245,.25); transition:.18s ease; }
+    .primary-btn:hover { transform:translateY(-1px); box-shadow:0 13px 26px rgba(103,92,245,.32); }
+    .primary-btn:active { transform:translateY(0); }
+    .primary-btn svg { width:18px; height:18px; }
+
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:22px; }
+    .stat-card { position:relative; overflow:hidden; padding:20px 21px; border:1px solid rgba(230,232,240,.9); border-radius:var(--radius); background:var(--surface); box-shadow:var(--shadow); }
+    .stat-card::after { content:""; position:absolute; width:85px; height:85px; right:-28px; top:-30px; border-radius:50%; background:var(--glow,#eeecff); opacity:.75; }
+    .stat-label { color:var(--muted); font-size:13px; }
+    .stat-value { margin-top:8px; font-size:29px; line-height:1; font-weight:820; letter-spacing:-1px; }
+    .stat-hint { margin-left:5px; color:#9aa2b2; font-size:12px; font-weight:500; letter-spacing:0; }
+
+    .content-card { padding:18px; border:1px solid rgba(230,232,240,.9); border-radius:var(--radius); background:var(--surface); box-shadow:var(--shadow); }
+    .toolbar { display:grid; grid-template-columns:minmax(220px,1fr) auto auto; gap:11px; margin-bottom:20px; }
+    .control { height:43px; border:1px solid var(--line); border-radius:12px; outline:0; background:#fff; color:var(--ink); transition:.18s; }
+    .control:focus { border-color:#aaa4fb; box-shadow:0 0 0 3px rgba(103,92,245,.10); }
+    .search-wrap { position:relative; }
+    .search-wrap svg { position:absolute; left:14px; top:50%; width:17px; height:17px; color:#929bad; transform:translateY(-50%); pointer-events:none; }
+    .search-wrap input { width:100%; padding:0 15px 0 41px; }
+    select.control { min-width:135px; padding:0 35px 0 13px; }
+
+    .section-head { display:flex; align-items:center; justify-content:space-between; margin:2px 3px 14px; }
+    .section-head h2 { margin:0; font-size:17px; letter-spacing:-.2px; }
+    .result-count { color:var(--muted); font-size:12px; }
+    .schedule-list { display:grid; gap:10px; }
+    .schedule-item { position:relative; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:15px; padding:15px 14px 15px 16px; border:1px solid var(--line); border-radius:16px; background:var(--surface-solid); transition:.18s ease; }
+    .schedule-item:hover { border-color:#dcd9ff; transform:translateY(-1px); box-shadow:0 8px 22px rgba(43,48,71,.06); }
+    .priority-line { position:absolute; left:0; top:17px; bottom:17px; width:3px; border-radius:0 4px 4px 0; background:var(--priority); }
+    .check { display:grid; place-items:center; width:24px; height:24px; border:2px solid #d8dce5; border-radius:8px; background:#fff; color:#fff; padding:0; transition:.18s; }
+    .check:hover { border-color:var(--brand); }
+    .check svg { width:15px; height:15px; opacity:0; transform:scale(.6); transition:.16s; }
+    .schedule-item.completed .check { border-color:var(--brand); background:var(--brand); }
+    .schedule-item.completed .check svg { opacity:1; transform:scale(1); }
+    .item-main { min-width:0; }
+    .item-title-row { display:flex; align-items:center; gap:8px; min-width:0; }
+    .item-title { overflow:hidden; margin:0; font-size:15px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+    .schedule-item.completed .item-title { color:#969dad; text-decoration:line-through; }
+    .priority-chip { flex:0 0 auto; padding:3px 7px; border-radius:20px; color:var(--priority-text); background:var(--priority-bg); font-size:10px; font-weight:700; }
+    .item-meta { display:flex; flex-wrap:wrap; gap:7px 14px; margin-top:7px; color:var(--muted); font-size:12px; }
+    .item-meta span { display:flex; align-items:center; gap:5px; }
+    .item-meta svg { width:14px; height:14px; }
+    .note-preview { max-width:360px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .item-actions { display:flex; gap:5px; }
+    .icon-btn { display:grid; place-items:center; width:35px; height:35px; border:0; border-radius:10px; background:transparent; color:#8a93a4; transition:.16s; }
+    .icon-btn:hover { color:var(--brand); background:var(--brand-soft); }
+    .icon-btn.danger:hover { color:var(--danger); background:#fff0f2; }
+    .icon-btn svg { width:17px; height:17px; }
+
+    .empty { display:grid; place-items:center; min-height:280px; padding:34px; text-align:center; }
+    .empty-art { display:grid; place-items:center; width:72px; height:72px; margin-bottom:16px; border-radius:24px; color:var(--brand); background:var(--brand-soft); transform:rotate(-4deg); }
+    .empty-art svg { width:32px; height:32px; }
+    .empty h3 { margin:0; font-size:17px; }
+    .empty p { max-width:340px; margin:8px 0 18px; color:var(--muted); font-size:13px; line-height:1.6; }
+    .text-btn { border:0; color:var(--brand-dark); background:transparent; font-weight:700; }
+
+    dialog { width:min(570px,calc(100% - 28px)); max-height:calc(100vh - 28px); padding:0; border:0; border-radius:24px; color:var(--ink); background:#fff; box-shadow:0 28px 80px rgba(26,30,50,.23); }
+    dialog::backdrop { background:rgba(23,27,43,.38); backdrop-filter:blur(4px); }
+    dialog[open] { animation:pop .2s ease-out; }
+    @keyframes pop { from { opacity:0; transform:translateY(8px) scale(.985); } }
+    .modal-head { display:flex; align-items:center; justify-content:space-between; padding:22px 24px 17px; border-bottom:1px solid var(--line); }
+    .modal-head h2 { margin:0; font-size:20px; }
+    .modal-body { display:grid; gap:17px; padding:22px 24px; overflow:auto; }
+    .field { display:grid; gap:7px; }
+    .field label { font-size:13px; font-weight:700; }
+    .field-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .field input, .field select, .field textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:11px; outline:0; color:var(--ink); background:#fbfcfe; transition:.17s; }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color:#aaa4fb; background:#fff; box-shadow:0 0 0 3px rgba(103,92,245,.10); }
+    .field textarea { min-height:88px; resize:vertical; line-height:1.55; }
+    .required { color:var(--danger); }
+    .modal-foot { display:flex; justify-content:flex-end; gap:10px; padding:16px 24px 22px; }
+    .secondary-btn { min-height:42px; padding:0 17px; border:1px solid var(--line); border-radius:12px; color:#657084; background:#fff; font-weight:650; }
+    .secondary-btn:hover { background:#f7f8fb; }
+    .modal-foot .primary-btn { min-height:42px; box-shadow:none; }
+
+    .toast-stack { position:fixed; right:22px; bottom:22px; z-index:30; display:grid; gap:8px; }
+    .toast { display:flex; align-items:center; gap:9px; min-width:220px; padding:12px 15px; border:1px solid #e8e9f0; border-radius:13px; color:#475064; background:#fff; box-shadow:0 12px 36px rgba(31,35,51,.14); font-size:13px; animation:toast-in .22s ease; }
+    .toast svg { width:17px; color:var(--brand); }
+    @keyframes toast-in { from { opacity:0; transform:translateY(8px); } }
+
+    @media (max-width: 820px) {
+      .app { grid-template-columns:1fr; }
+      .sidebar { position:fixed; left:0; right:0; bottom:0; top:auto; height:auto; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); border-right:0; background:rgba(255,255,255,.94); }
+      .brand, .sidebar-note { display:none; }
+      .nav { grid-template-columns:repeat(3,1fr); gap:4px; }
+      .nav-btn { justify-content:center; gap:5px; padding:9px 5px; font-size:12px; }
+      .nav-count { display:none; }
+      .main { padding:26px 20px 100px; }
+    }
+    @media (max-width: 620px) {
+      .topbar { align-items:center; }
+      .topbar .subtitle { max-width:220px; }
+      .primary-btn .btn-label { display:none; }
+      .topbar .primary-btn { width:46px; padding:0; justify-content:center; border-radius:50%; }
+      .stats { grid-template-columns:1fr 1fr; }
+      .stat-card:last-child { grid-column:1/-1; }
+      .toolbar { grid-template-columns:1fr 1fr; }
+      .search-wrap { grid-column:1/-1; }
+      select.control { min-width:0; width:100%; }
+      .schedule-item { grid-template-columns:auto minmax(0,1fr); gap:12px; }
+      .item-actions { grid-column:2; justify-content:flex-end; margin-top:-4px; }
+      .note-preview { max-width:180px; }
+      .field-row { grid-template-columns:1fr; }
+    }
+    @media (max-width: 400px) {
+      .main { padding-left:14px; padding-right:14px; }
+      .content-card { padding:13px; }
+      .stats { gap:10px; }
+      .stat-card { padding:17px; }
+      .nav-btn { flex-direction:column; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z"/><path d="m8 14 2 2 5-5"/></svg></div>
+        <div class="brand-name">DayFlow<span>日程管理</span></div>
+      </div>
+      <nav class="nav" aria-label="日程分类">
+        <button class="nav-btn active" data-view="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>今天<span class="nav-count" id="todayCount">0</span></button>
+        <button class="nav-btn" data-view="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>全部日程<span class="nav-count" id="allCount">0</span></button>
+        <button class="nav-btn" data-view="completed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="m22 4-10 10.01-3-3"/></svg>已完成<span class="nav-count" id="completedCount">0</span></button>
+      </nav>
+      <div class="sidebar-note">所有日程均安全保存在当前浏览器中，无需登录，也不会上传到网络。</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="greeting">你好</p>
+          <h1 id="pageTitle">今天的日程</h1>
+          <p class="subtitle" id="dateText"></p>
+        </div>
+        <button class="primary-btn" id="addBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg><span class="btn-label">新建日程</span></button>
+      </header>
+
+      <section class="stats" aria-label="日程统计">
+        <article class="stat-card" style="--glow:#ebe9ff"><div class="stat-label">今日任务</div><div class="stat-value"><span id="statToday">0</span><span class="stat-hint">项</span></div></article>
+        <article class="stat-card" style="--glow:#e3f8f2"><div class="stat-label">待完成</div><div class="stat-value"><span id="statPending">0</span><span class="stat-hint">项</span></div></article>
+        <article class="stat-card" style="--glow:#fff0dc"><div class="stat-label">完成率</div><div class="stat-value"><span id="statRate">0</span><span class="stat-hint">%</span></div></article>
+      </section>
+
+      <section class="content-card">
+        <div class="toolbar">
+          <div class="search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><input class="control" id="searchInput" type="search" placeholder="搜索标题或备注…" aria-label="搜索日程"></div>
+          <select class="control" id="dateFilter" aria-label="日期筛选"><option value="all">所有日期</option><option value="today">今天</option><option value="next7">未来 7 天</option><option value="past">已过期</option></select>
+          <select class="control" id="priorityFilter" aria-label="优先级筛选"><option value="all">全部优先级</option><option value="high">高优先级</option><option value="medium">中优先级</option><option value="low">低优先级</option></select>
+        </div>
+        <div class="section-head"><h2 id="listTitle">今日日程</h2><span class="result-count" id="resultCount">共 0 项</span></div>
+        <div class="schedule-list" id="scheduleList"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="scheduleDialog">
+    <form id="scheduleForm">
+      <div class="modal-head"><h2 id="dialogTitle">新建日程</h2><button type="button" class="icon-btn" id="closeDialog" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="scheduleId">
+        <div class="field"><label for="titleInput">日程标题 <span class="required">*</span></label><input id="titleInput" maxlength="60" required placeholder="例如：项目进度会议"></div>
+        <div class="field-row">
+          <div class="field"><label for="dateInput">日期 <span class="required">*</span></label><input id="dateInput" type="date" required></div>
+          <div class="field"><label for="timeInput">时间 <span class="required">*</span></label><input id="timeInput" type="time" required></div>
+        </div>
+        <div class="field"><label for="priorityInput">优先级</label><select id="priorityInput"><option value="high">高优先级</option><option value="medium" selected>中优先级</option><option value="low">低优先级</option></select></div>
+        <div class="field"><label for="noteInput">备注</label><textarea id="noteInput" maxlength="300" placeholder="补充地点、准备事项或其他信息…"></textarea></div>
+      </div>
+      <div class="modal-foot"><button type="button" class="secondary-btn" id="cancelDialog">取消</button><button type="submit" class="primary-btn"><span>保存日程</span></button></div>
+    </form>
+  </dialog>
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+      const STORAGE_KEY = 'dayflow_schedules_v1';
+      const $ = (selector) => document.querySelector(selector);
+      const $$ = (selector) => [...document.querySelectorAll(selector)];
+      const els = {
+        list: $('#scheduleList'), dialog: $('#scheduleDialog'), form: $('#scheduleForm'),
+        id: $('#scheduleId'), title: $('#titleInput'), date: $('#dateInput'), time: $('#timeInput'),
+        priority: $('#priorityInput'), note: $('#noteInput'), search: $('#searchInput'),
+        dateFilter: $('#dateFilter'), priorityFilter: $('#priorityFilter')
+      };
+      let schedules = loadSchedules();
+      let currentView = 'today';
+
+      function localDateKey(date = new Date()) {
+        const offset = date.getTimezoneOffset() * 60000;
+        return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+      }
+      function loadSchedules() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+          return Array.isArray(parsed) ? parsed : [];
+        } catch { return []; }
+      }
+      function saveSchedules() { localStorage.setItem(STORAGE_KEY, JSON.stringify(schedules)); }
+      function makeId() { return (crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(16).slice(2)); }
+      function escapeHtml(value = '') { const div = document.createElement('div'); div.textContent = value; return div.innerHTML; }
+      function dateLabel(dateStr) {
+        const today = localDateKey();
+        const tomorrow = localDateKey(new Date(Date.now() + 86400000));
+        if (dateStr === today) return '今天';
+        if (dateStr === tomorrow) return '明天';
+        const date = new Date(dateStr + 'T00:00:00');
+        return `${date.getMonth() + 1}月${date.getDate()}日 · ${['周日','周一','周二','周三','周四','周五','周六'][date.getDay()]}`;
+      }
+      function greeting() {
+        const hour = new Date().getHours();
+        return hour < 6 ? '夜深了，注意休息' : hour < 11 ? '早上好，开启高效一天' : hour < 14 ? '中午好，记得适当休息' : hour < 18 ? '下午好，继续保持节奏' : '晚上好，辛苦了';
+      }
+      function priorityInfo(value) {
+        return ({ high:['高','#ef5368','#fff0f2','#c7354c'], medium:['中','#f4a340','#fff6e7','#b67220'], low:['低','#3eb99d','#eaf9f5','#20856f'] })[value] || ['中','#f4a340','#fff6e7','#b67220'];
+      }
+      function formatLongDate() { return new Intl.DateTimeFormat('zh-CN', { year:'numeric', month:'long', day:'numeric', weekday:'long' }).format(new Date()); }
+
+      function filteredSchedules() {
+        const today = localDateKey();
+        const next7 = localDateKey(new Date(Date.now() + 7 * 86400000));
+        const query = els.search.value.trim().toLowerCase();
+        return schedules.filter(item => {
+          if (currentView === 'today' && item.date !== today) return false;
+          if (currentView === 'completed' && !item.completed) return false;
+          if (els.dateFilter.value === 'today' && item.date !== today) return false;
+          if (els.dateFilter.value === 'next7' && (item.date < today || item.date > next7)) return false;
+          if (els.dateFilter.value === 'past' && item.date >= today) return false;
+          if (els.priorityFilter.value !== 'all' && item.priority !== els.priorityFilter.value) return false;
+          return !query || item.title.toLowerCase().includes(query) || (item.note || '').toLowerCase().includes(query);
+        }).sort((a,b) => (a.completed - b.completed) || (`${a.date}T${a.time}`).localeCompare(`${b.date}T${b.time}`) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+      }
+      function render() {
+        const items = filteredSchedules();
+        const today = localDateKey();
+        const todayItems = schedules.filter(x => x.date === today);
+        const pending = schedules.filter(x => !x.completed).length;
+        const completed = schedules.filter(x => x.completed).length;
+        $('#todayCount').textContent = todayItems.length;
+        $('#allCount').textContent = schedules.length;
+        $('#completedCount').textContent = completed;
+        $('#statToday').textContent = todayItems.length;
+        $('#statPending').textContent = pending;
+        $('#statRate').textContent = schedules.length ? Math.round(completed / schedules.length * 100) : 0;
+        $('#resultCount').textContent = `共 ${items.length} 项`;
+        $('#pageTitle').textContent = ({ today:'今天的日程', all:'全部日程', completed:'已完成日程' })[currentView];
+        $('#listTitle').textContent = ({ today:'今日日程', all:'所有日程', completed:'已完成' })[currentView];
+        $$('.nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view === currentView));
+        if (!items.length) {
+          const filtered = els.search.value || els.dateFilter.value !== 'all' || els.priorityFilter.value !== 'all';
+          els.list.innerHTML = `<div class="empty"><div><div class="empty-art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15l2 2 4-4"/></svg></div><h3>${filtered ? '没有找到匹配的日程' : '这里还没有日程'}</h3><p>${filtered ? '试试更换搜索词或筛选条件。' : '把计划记录下来，让每一天都清晰有序。'}</p>${filtered ? '<button class="text-btn" data-action="clear">清除筛选</button>' : '<button class="text-btn" data-action="add">＋ 添加第一项日程</button>'}</div></div>`;
+          return;
+        }
+        els.list.innerHTML = items.map(item => {
+          const [label,color,bg,text] = priorityInfo(item.priority);
+          return `<article class="schedule-item ${item.completed ? 'completed' : ''}" data-id="${escapeHtml(item.id)}" style="--priority:${color};--priority-bg:${bg};--priority-text:${text}">
+            <span class="priority-line"></span><button class="check" data-action="toggle" aria-label="${item.completed ? '取消完成' : '标记完成'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 4 4L19 6"/></svg></button>
+            <div class="item-main"><div class="item-title-row"><h3 class="item-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h3><span class="priority-chip">${label}优先级</span></div>
+              <div class="item-meta"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>${dateLabel(item.date)}</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${escapeHtml(item.time)}</span>${item.note ? `<span class="note-preview" title="${escapeHtml(item.note)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/></svg>${escapeHtml(item.note)}</span>` : ''}</div>
+            </div><div class="item-actions"><button class="icon-btn" data-action="edit" aria-label="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button><button class="icon-btn danger" data-action="delete" aria-label="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 15H6L5 6M10 11v6M14 11v6"/></svg></button></div>
+          </article>`;
+        }).join('');
+      }
+
+      function openDialog(item = null) {
+        els.form.reset(); els.id.value = '';
+        $('#dialogTitle').textContent = item ? '编辑日程' : '新建日程';
+        if (item) { els.id.value=item.id; els.title.value=item.title; els.date.value=item.date; els.time.value=item.time; els.priority.value=item.priority; els.note.value=item.note || ''; }
+        else { els.date.value=localDateKey(); els.time.value=new Date().toTimeString().slice(0,5); els.priority.value='medium'; }
+        els.dialog.showModal(); setTimeout(() => els.title.focus(), 50);
+      }
+      function closeDialog() { els.dialog.close(); }
+      function toast(message) {
+        const node=document.createElement('div'); node.className='toast'; node.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 4 4L19 6"/></svg>${escapeHtml(message)}`;
+        $('#toastStack').append(node); setTimeout(() => node.remove(), 2300);
+      }
+      function clearFilters() { els.search.value=''; els.dateFilter.value='all'; els.priorityFilter.value='all'; render(); }
+
+      els.form.addEventListener('submit', event => {
+        event.preventDefault();
+        const data={ title:els.title.value.trim(), date:els.date.value, time:els.time.value, priority:els.priority.value, note:els.note.value.trim() };
+        if (!data.title || !data.date || !data.time) return;
+        const existing=schedules.find(x => x.id === els.id.value);
+        if (existing) { Object.assign(existing,data,{updatedAt:new Date().toISOString()}); toast('日程已更新'); }
+        else { schedules.push({...data,id:makeId(),completed:false,createdAt:new Date().toISOString()}); toast('日程已添加'); }
+        saveSchedules(); closeDialog(); render();
+      });
+      els.list.addEventListener('click', event => {
+        const action=event.target.closest('[data-action]'); if (!action) return;
+        if (action.dataset.action==='add') return openDialog();
+        if (action.dataset.action==='clear') return clearFilters();
+        const card=action.closest('[data-id]'); const item=schedules.find(x => x.id === card?.dataset.id); if (!item) return;
+        if (action.dataset.action==='toggle') { item.completed=!item.completed; item.updatedAt=new Date().toISOString(); saveSchedules(); render(); toast(item.completed?'已完成，做得好！':'已恢复为待完成'); }
+        if (action.dataset.action==='edit') openDialog(item);
+        if (action.dataset.action==='delete' && confirm(`确定删除“${item.title}”吗？`)) { schedules=schedules.filter(x => x.id!==item.id); saveSchedules(); render(); toast('日程已删除'); }
+      });
+      $$('.nav-btn').forEach(btn => btn.addEventListener('click', () => { currentView=btn.dataset.view; render(); }));
+      [els.search,els.dateFilter,els.priorityFilter].forEach(el => el.addEventListener(el===els.search?'input':'change',render));
+      $('#addBtn').addEventListener('click',()=>openDialog());
+      $('#closeDialog').addEventListener('click',closeDialog); $('#cancelDialog').addEventListener('click',closeDialog);
+      els.dialog.addEventListener('click',event => { if (event.target===els.dialog) closeDialog(); });
+      $('#greeting').textContent=greeting(); $('#dateText').textContent=formatLongDate();
+      render();
+    })();
+  </script>
+</body>
+</html>
